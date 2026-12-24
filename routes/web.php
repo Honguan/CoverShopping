@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [ProductCatalogController::class, 'showProductList'])->name('catalog.index');
 Route::get('/products/{product}', [ProductCatalogController::class, 'showProductDetail'])->name('catalog.show');
+Route::view('/privacy', 'legal.privacy')->name('privacy');
 Route::get('/locale/{locale}', [LocaleController::class, 'update'])
     ->whereIn('locale', array_keys(config('app.supported_locales')))
     ->name('locale.update');
@@ -29,12 +30,12 @@ Route::get('/locale/{locale}', [LocaleController::class, 'update'])
 Route::middleware('guest')->group(function () {
     Route::get('/login', [UserAuthController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [UserAuthController::class, 'loginUser'])->middleware('throttle:login')->name('login.store');
-    Route::get('/register', [UserAuthController::class, 'showRegisterForm'])->name('register');
-    Route::post('/register', [UserAuthController::class, 'registerUser'])->middleware('throttle:register')->name('register.store');
-    Route::get('/forgot-password', [PasswordResetController::class, 'showForgotPasswordForm'])->name('password.request');
-    Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLink'])->middleware('throttle:5,1')->name('password.email');
-    Route::get('/reset-password/{token}', [PasswordResetController::class, 'showResetPasswordForm'])->name('password.reset');
-    Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])->middleware('throttle:5,1')->name('password.update');
+    Route::get('/register', [UserAuthController::class, 'showRegisterForm'])->middleware('closed-in-guest-mode')->name('register');
+    Route::post('/register', [UserAuthController::class, 'registerUser'])->middleware(['closed-in-guest-mode', 'throttle:register'])->name('register.store');
+    Route::get('/forgot-password', [PasswordResetController::class, 'showForgotPasswordForm'])->middleware('closed-in-guest-mode')->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLink'])->middleware(['closed-in-guest-mode', 'throttle:5,1'])->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'showResetPasswordForm'])->middleware('closed-in-guest-mode')->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])->middleware(['closed-in-guest-mode', 'throttle:5,1'])->name('password.update');
 });
 
 Route::post('/logout', [UserAuthController::class, 'logoutUser'])->middleware('auth')->name('logout');
@@ -45,7 +46,7 @@ Route::delete('/cart/items', [ShoppingCartController::class, 'clearItems'])->nam
 Route::patch('/cart/items/{cartItem}', [ShoppingCartController::class, 'changeItemQuantity'])->name('cart.items.update');
 Route::delete('/cart/items/{cartItem}', [ShoppingCartController::class, 'removeItem'])->name('cart.items.destroy');
 
-Route::post('/checkout', [CheckoutController::class, 'createOrderFromCart'])->middleware('auth')->name('checkout.store');
+Route::post('/checkout', [CheckoutController::class, 'createOrderFromCart'])->middleware(['auth', 'closed-in-guest-mode', 'throttle:checkout'])->name('checkout.store');
 Route::get('/orders', [CustomerOrderController::class, 'showCustomerOrders'])->middleware('auth')->name('orders.index');
 Route::get('/orders/{order}', [CustomerOrderController::class, 'showOrder'])->middleware('auth')->name('orders.show');
 Route::post('/orders/{order}/reorder', [CustomerOrderController::class, 'reorder'])->middleware('auth')->name('orders.reorder');
@@ -54,7 +55,7 @@ Route::post('/payments/stripe/webhook', [PaymentController::class, 'stripeWebhoo
 Route::post('/payments/ecpay/notify', [PaymentController::class, 'ecpayNotify'])->name('payments.ecpay.notify');
 Route::post('/orders/{order}/cancel', [CustomerOrderController::class, 'cancel'])->middleware('auth')->name('orders.cancel');
 Route::get('/account', [AccountController::class, 'showAccount'])->middleware('auth')->name('account.edit');
-Route::patch('/account', [AccountController::class, 'updateProfile'])->middleware('auth')->name('account.update');
+Route::patch('/account', [AccountController::class, 'updateProfile'])->middleware(['auth', 'throttle:5,1'])->name('account.update');
 Route::put('/account/password', [AccountController::class, 'updatePassword'])->middleware(['auth', 'throttle:5,1'])->name('account.password');
 Route::get('/addresses', [AddressController::class, 'showAddresses'])->middleware('auth')->name('addresses.index');
 Route::post('/addresses', [AddressController::class, 'storeAddress'])->middleware('auth')->name('addresses.store');
@@ -64,8 +65,8 @@ Route::delete('/addresses/{address}', [AddressController::class, 'deleteAddress'
 Route::get('/favorites', [ProductFavoriteController::class, 'showFavoriteList'])->middleware('auth')->name('favorites.index');
 Route::post('/products/{product}/favorite', [ProductFavoriteController::class, 'addProductToFavorites'])->middleware('auth')->name('favorites.store');
 Route::delete('/products/{product}/favorite', [ProductFavoriteController::class, 'removeProductFromFavorites'])->middleware('auth')->name('favorites.destroy');
-Route::post('/products/{product}/reviews', [ProductReviewController::class, 'createProductReview'])->middleware('auth')->name('reviews.store');
-Route::post('/products/{product}/questions', [ProductQuestionController::class, 'askProductQuestion'])->middleware(['auth', 'throttle:product-question'])->name('questions.store');
+Route::post('/products/{product}/reviews', [ProductReviewController::class, 'createProductReview'])->middleware(['auth', 'closed-in-guest-mode'])->name('reviews.store');
+Route::post('/products/{product}/questions', [ProductQuestionController::class, 'askProductQuestion'])->middleware(['auth', 'closed-in-guest-mode', 'throttle:product-question'])->name('questions.store');
 Route::post('/orders/{order}/returns', [ReturnRequestController::class, 'requestOrderReturn'])->middleware('auth')->name('returns.store');
 Route::get('/notifications', [UserNotificationController::class, 'showNotifications'])->middleware('auth')->name('notifications.index');
 Route::patch('/notifications/read-all', [UserNotificationController::class, 'markAllNotificationsRead'])->middleware('auth')->name('notifications.read_all');

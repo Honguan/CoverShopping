@@ -290,4 +290,8 @@ return [
     'notification_business_profile_reviewed' => 'Perfil empresarial revisado.',
     'notification_new_product_question' => 'Nueva pregunta sobre un producto.',
     'notification_product_question_answered' => 'Se respondió su pregunta sobre el producto.',
+    'guest_mode_banner' => 'Demostración de portafolio. No se envían productos.',
+    'guest_mode_hint' => 'Puede ver productos y probar el carrito; el registro y los pedidos están cerrados y todos los productos son ficticios.',
+    'guest_mode_closed' => 'Esta función está cerrada en el modo de demostración.',
+    'current_password_for_email' => 'Contraseña actual (obligatoria para cambiar el correo)',
 ];

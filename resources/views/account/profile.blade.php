@@ -15,6 +15,7 @@
         @php($birthday = old('birthday', $user->birthday?->format('Y-m-d')))
         <label>{{ __('ui.name') }}<input name="name" value="{{ is_string($name) ? $name : '' }}" autocomplete="name" maxlength="80" required></label>
         <label>{{ __('ui.email') }}<input name="email" type="email" value="{{ is_string($email) ? $email : '' }}" autocomplete="email" maxlength="160"></label>
+        <label>{{ __('ui.current_password_for_email') }}<input name="current_password" type="password" autocomplete="current-password"></label>
         <label>{{ __('ui.birthday') }}<input name="birthday" type="date" value="{{ is_string($birthday) ? $birthday : '' }}"></label>
         <button type="submit">{{ __('ui.update') }}</button>
     </form>

@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\Log;
 
 class PaymentController extends Controller
 {
-    public function pay(Order $order)
+    public function pay(Request $request, Order $order, OrderPaymentService $payments)
     {
-        $this->authorize('pay', $order);
+        $order = $payments->beginGatewayPayment($request->user(), $order);
 
         try {
             return match (config('payment.gateway')) {

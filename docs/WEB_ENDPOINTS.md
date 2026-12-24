@@ -9,12 +9,17 @@
 | GET | `/health/live` | Liveness；Laravel 可啟動即回傳 200，不檢查外部依賴。 |
 | GET | `/health/ready` | Readiness；migration、核心 schema 與啟用中的 cache/session 依賴可用時回傳 200，否則回傳 503。 |
 
+## 遊客模式
+
+`GUEST_MODE=true` 時，`register`、`register.store`、`password.*`、`checkout.store`、`orders.pay`、`reviews.store`、`questions.store` 一律拒絕：需登入的端點先將訪客導向登入，其餘情況（包含管理員）回傳 403。`login.store` 只接受管理員，已登入的其他角色會在下一次請求登出。
+
 ## Catalog
 
 | Method | Path | Route name | 說明 |
 | --- | --- | --- | --- |
 | GET | `/` | `catalog.index` | 商品列表、分類、熱門商品、最近瀏覽。`q` 完全符合某個 SKU 時直接列出該商品；`category` 為上層分類時一併列出子分類商品。 |
 | GET | `/products/{product}` | `catalog.show` | 商品詳情、多圖、SKU、相關商品，以及各 10 筆分頁的評價與問答；頁碼參數為 `reviews_page`、`questions_page`。 |
+| GET | `/privacy` | `privacy` | 隱私權說明；內容依是否為遊客模式調整。 |
 
 ## Auth
 
@@ -39,7 +44,7 @@
 | DELETE | `/cart/items` | `cart.items.clear` | 清空目前 user/session 購物車。 |
 | PATCH | `/cart/items/{cartItem}` | `cart.items.update` | 調整單一購物車項目數量。 |
 | DELETE | `/cart/items/{cartItem}` | `cart.items.destroy` | 移除單一購物車項目。 |
-| POST | `/checkout` | `checkout.store` | 建立訂單、扣庫存、套用優惠與運費。 |
+| POST | `/checkout` | `checkout.store` | 建立訂單、扣庫存、套用優惠與運費；每位會員每分鐘最多 5 次，超過回傳 429。 |
 | GET | `/orders` | `orders.index` | 會員訂單列表。 |
 | GET | `/orders/{order}` | `orders.show` | 會員訂單詳情：金額明細、配送、逐項單價與出貨狀態、退貨紀錄；只限訂單擁有者（`OrderPolicy::view`）。 |
 | POST | `/orders/{order}/reorder` | `orders.reorder` | 將可購買商品再次加入購物車。 |
@@ -53,7 +58,7 @@
 | Method | Path | Route name | 說明 |
 | --- | --- | --- | --- |
 | GET | `/account` | `account.edit` | 會員帳號設定：個人資料與變更密碼。 |
-| PATCH | `/account` | `account.update` | 更新姓名、email（不可與他人重複）與生日；帳號與角色不可改。 |
+| PATCH | `/account` | `account.update` | 更新姓名、email（不可與他人重複）與生日；變更或清除 email 時須提供正確的 `current_password`，每分鐘 5 次；帳號與角色不可改。 |
 | PUT | `/account/password` | `account.password` | 驗證目前密碼後變更密碼，每分鐘 5 次；目前 Session 保持登入，其他裝置的 Session 與記住我登入失效。 |
 | GET | `/addresses` | `addresses.index` | 地址簿。 |
 | POST | `/addresses` | `addresses.store` | 新增地址，可設為預設。 |

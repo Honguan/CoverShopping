@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
 use App\Notifications\OrderStatusMail;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -33,54 +34,78 @@ class OrderCancellationService
                 throw new RuntimeException(__('ui.order_cannot_cancel'));
             }
 
-            $products = Product::whereKey($order->items->pluck('product_id')->filter()->unique())
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
-            $variants = ProductVariant::whereKey($order->items->pluck('product_variant_id')->filter()->unique())
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
+            return $this->cancelLockedOrder($order, 'order.cancelled', $order->user_id, $request);
+        }, 3);
+    }
 
-            foreach ($order->items as $item) {
-                if ($item->product_variant_id) {
-                    $variant = $variants->get($item->product_variant_id);
-                    if (! $variant) {
-                        continue;
-                    }
+    /**
+     * Cancels an unpaid order untouched since the cutoff. The state is checked again under the row lock,
+     * so an order paid, cancelled or taken to a gateway in the meantime is left alone and false is returned.
+     */
+    public function cancelExpired(int $orderId, CarbonInterface $cutoff): bool
+    {
+        return DB::transaction(function () use ($orderId, $cutoff) {
+            $order = Order::query()->lockForUpdate()->with('items')->find($orderId);
 
-                    $variant->inventory += $item->quantity;
-                    $variant->save();
-                    $inventoryAfter = $variant->inventory;
-                } else {
-                    $product = $products->get($item->product_id);
-                    if (! $product) {
-                        continue;
-                    }
-
-                    $product->inventory += $item->quantity;
-                    $product->save();
-                    $inventoryAfter = $product->inventory;
-                }
-
-                InventoryMovement::create([
-                    'product_id' => $item->product_id,
-                    'product_variant_id' => $item->product_variant_id,
-                    'user_id' => $order->user_id,
-                    'reason' => 'order_cancelled',
-                    'quantity_delta' => $item->quantity,
-                    'inventory_after' => $inventoryAfter,
-                    'reference_type' => OrderItem::class,
-                    'reference_id' => $item->id,
-                ]);
+            if (! $order || $order->payment_status !== 'unpaid' || $order->fulfillment_status !== 'pending' || $order->updated_at->gte($cutoff)) {
+                return false;
             }
 
-            $this->couponDiscountService->releaseForOrder($order);
-            $order->update(['fulfillment_status' => 'cancelled']);
-            $this->auditLogService->writeLog('order.cancelled', $order, ['number' => $order->number], $request);
-            $order->user?->notify(new OrderStatusMail($order, 'cancelled'));
+            $this->cancelLockedOrder($order, 'order.expired');
 
-            return $order->refresh();
+            return true;
         }, 3);
+    }
+
+    private function cancelLockedOrder(Order $order, string $auditAction, ?int $actorId = null, ?Request $request = null): Order
+    {
+        $products = Product::whereKey($order->items->pluck('product_id')->filter()->unique())
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+        $variants = ProductVariant::whereKey($order->items->pluck('product_variant_id')->filter()->unique())
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+
+        foreach ($order->items as $item) {
+            if ($item->product_variant_id) {
+                $variant = $variants->get($item->product_variant_id);
+                if (! $variant) {
+                    continue;
+                }
+
+                $variant->inventory += $item->quantity;
+                $variant->save();
+                $inventoryAfter = $variant->inventory;
+            } else {
+                $product = $products->get($item->product_id);
+                if (! $product) {
+                    continue;
+                }
+
+                $product->inventory += $item->quantity;
+                $product->save();
+                $inventoryAfter = $product->inventory;
+            }
+
+            InventoryMovement::create([
+                'product_id' => $item->product_id,
+                'product_variant_id' => $item->product_variant_id,
+                'user_id' => $actorId,
+                'reason' => 'order_cancelled',
+                'quantity_delta' => $item->quantity,
+                'inventory_after' => $inventoryAfter,
+                'reference_type' => OrderItem::class,
+                'reference_id' => $item->id,
+            ]);
+        }
+
+        $this->couponDiscountService->releaseForOrder($order);
+        $order->update(['fulfillment_status' => 'cancelled']);
+        $this->auditLogService->writeLog($auditAction, $order, ['number' => $order->number], $request);
+        $order->user?->notify(new OrderStatusMail($order, 'cancelled'));
+
+        return $order->refresh();
     }
 }

@@ -290,4 +290,8 @@ return [
     'notification_business_profile_reviewed' => 'Business profile reviewed.',
     'notification_new_product_question' => 'New product question.',
     'notification_product_question_answered' => 'Your product question was answered.',
+    'guest_mode_banner' => 'Portfolio demo. Nothing is shipped.',
+    'guest_mode_hint' => 'Browse products and try the cart; registration and ordering are closed, and all products are fictional.',
+    'guest_mode_closed' => 'This feature is closed in demo mode.',
+    'current_password_for_email' => 'Current password (required to change email)',
 ];

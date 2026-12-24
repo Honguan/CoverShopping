@@ -18,7 +18,7 @@ class AccountController extends Controller
 
     public function updateProfile(UpdateAccountProfileRequest $request, AuditLogService $auditLogService)
     {
-        $data = $request->validated();
+        $data = $request->safe()->except('current_password');
         $request->user()->update($data);
         $auditLogService->writeLog('account.profile.updated', $request->user(), $data, $request);
 

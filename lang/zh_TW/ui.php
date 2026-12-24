@@ -290,4 +290,8 @@ return [
     'notification_business_profile_reviewed' => '企業會員資料已審核。',
     'notification_new_product_question' => '有新的商品問題。',
     'notification_product_question_answered' => '您的商品問題已有回覆。',
+    'guest_mode_banner' => '作品展示，不出貨。',
+    'guest_mode_hint' => '本站是程式作品展示：可瀏覽商品與試用購物車，不開放註冊與下單，商品皆為虛構。',
+    'guest_mode_closed' => '展示模式未開放此功能。',
+    'current_password_for_email' => '目前密碼（變更 email 時必填）',
 ];

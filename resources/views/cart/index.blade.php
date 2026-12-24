@@ -72,7 +72,9 @@
             @else
                 <p>{{ __('ui.free_shipping_unlocked') }}</p>
             @endif
-            @auth
+            @if(config('commerce.guest_mode'))
+                <p>{{ __('ui.guest_mode_closed') }}</p>
+            @elseif(auth()->check())
                 <form class="stack" action="{{ route('checkout.store') }}" method="post">
                     @csrf
                     <label>{{ __('ui.shipping_address') }}
@@ -110,7 +112,7 @@
                 </form>
             @else
                 <a class="button" href="{{ route('login') }}">{{ __('ui.login_to_checkout') }}</a>
-            @endauth
+            @endif
         </section>
     @endif
 @endsection

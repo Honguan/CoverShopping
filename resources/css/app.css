@@ -80,6 +80,13 @@ label {
     gap: 8px;
 }
 
+.showcase {
+    background: #fef3c7;
+    margin: 0;
+    padding: 10px 24px;
+    text-align: center;
+}
+
 .container {
     margin: 0 auto;
     max-width: 1180px;

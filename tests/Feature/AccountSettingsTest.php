@@ -27,12 +27,13 @@ class AccountSettingsTest extends TestCase
 
         $this->actingAs($user)->get(route('account.edit'))->assertOk()->assertSee('buyer@example.com');
 
-        $this->from(route('account.edit'))->patch(route('account.update'), ['name' => 'X', 'email' => 'taken@example.com'])
+        $this->from(route('account.edit'))->patch(route('account.update'), ['name' => 'X', 'email' => 'taken@example.com', 'current_password' => 'OldPassword123'])
             ->assertSessionHasErrors('email');
 
         $this->patch(route('account.update'), [
             'name' => 'New Name',
             'email' => 'new@example.com',
+            'current_password' => 'OldPassword123',
             'birthday' => '1990-02-03',
             'account' => 'hijack',
             'role' => 'admin',
@@ -41,6 +42,22 @@ class AccountSettingsTest extends TestCase
         $user->refresh();
         $this->assertSame(['New Name', 'new@example.com', 'buyer', 'customer'], [$user->name, $user->email, $user->account, $user->role]);
         $this->assertSame('1990-02-03', Carbon::parse((string) $user->birthday)->toDateString());
+    }
+
+    public function test_email_change_requires_the_current_password(): void
+    {
+        $user = $this->user('buyer', 'buyer@example.com');
+        $this->actingAs($user);
+
+        foreach (['new@example.com', ''] as $email) {
+            foreach ([[], ['current_password' => 'wrong-password1']] as $password) {
+                $this->patch(route('account.update'), ['name' => 'Buyer', 'email' => $email] + $password)->assertSessionHasErrors(['current_password' => __('ui.current_password_for_email')]);
+            }
+        }
+        $this->assertSame('buyer@example.com', $user->refresh()->email);
+        $this->patch(route('account.update'), ['name' => 'Renamed', 'email' => 'buyer@example.com'])->assertSessionHasNoErrors();
+        $this->assertSame('Renamed', $user->refresh()->name);
+        $this->patch(route('account.update'), ['name' => 'Renamed'])->assertTooManyRequests();
     }
 
     public function test_password_change_requires_current_password_and_keeps_this_session(): void

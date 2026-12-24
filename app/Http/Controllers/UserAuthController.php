@@ -32,7 +32,7 @@ class UserAuthController extends Controller
 
         $request->session()->regenerate();
 
-        if ($request->user()->status !== 'active') {
+        if (! $request->user()->canSignIn()) {
             Auth::logout();
 
             return back()->withErrors(['account' => __('ui.account_not_active')]);
