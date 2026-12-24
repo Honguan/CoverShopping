@@ -26,7 +26,7 @@ FROM php:8.6-apache@sha256:2d32fba858407e43fb6693f2c90054dede2f4277c74380910c448
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libicu-dev libonig-dev libzip-dev \
-    && docker-php-ext-install bcmath intl mbstring pdo_mysql zip \
+    && docker-php-ext-install bcmath intl mbstring pcntl pdo_mysql zip \
     && printf '%s\n' 'opcache.enable=1' 'opcache.validate_timestamps=0' 'opcache.memory_consumption=128' 'opcache.max_accelerated_files=10000' > /usr/local/etc/php/conf.d/zz-opcache.ini \
     && a2enmod rewrite \
     && sed -ri -e 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/*.conf \

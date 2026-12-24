@@ -1,0 +1,79 @@
+name: Release
+run-name: Release ${{ inputs.commit || github.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit SHA to release (empty = latest main)
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: production-release
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/honguan/covershopping
+  COMMIT: ${{ inputs.commit || github.sha }}
+
+jobs:
+  verify:
+    name: Verify image
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+      attestations: read
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - name: Resolve the commit and verify its build provenance
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::commit must be a full 40-character SHA"; exit 1; }
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          digest="$(docker buildx imagetools inspect "$IMAGE:sha-$COMMIT" --format '{{.Manifest.Digest}}')" \
+            || { echo "::error::no published image for $COMMIT"; exit 1; }
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          gh attestation verify "oci://$IMAGE@$digest" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/modern-ci.yml" \
+            --source-ref refs/heads/main \
+            --source-digest "$COMMIT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Waiting for approval: commit \`$COMMIT\`, image \`$IMAGE@$digest\`" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: Release to production
+    needs: verify
+    runs-on: ubuntu-latest
+    # Required reviewers are configured on this environment in the repository settings.
+    environment: production
+    permissions:
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      DIGEST: ${{ needs.verify.outputs.digest }}
+    steps:
+      # Hosts accept only images that carry this attestation.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ env.DIGEST }}
+          predicate-type: https://github.com/Honguan/CoverShopping/release/v1
+          predicate: '{"environment":"production","commit":"${{ env.COMMIT }}"}'
+
+      - name: Point the production tag at the approved image
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create --prefer-index=false --tag "$IMAGE:production" "$IMAGE@$DIGEST"
+          test "$(docker buildx imagetools inspect "$IMAGE:production" --format '{{.Manifest.Digest}}')" = "$DIGEST"
+          echo "Production image: \`$IMAGE@$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"

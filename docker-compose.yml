@@ -58,7 +58,9 @@ services:
   # 以 www-data 執行，避免在共用的 storage 建立 root 擁有的檔案。
   scheduler:
     build: .
-    command: ["su", "-s", "/bin/sh", "www-data", "-c", "exec php artisan schedule:work"]
+    command: ["setpriv", "--reuid=www-data", "--regid=www-data", "--init-groups", "php", "artisan", "schedule:work"]
+    init: true
+    stop_signal: SIGTERM
     environment: *app-environment
     depends_on:
       db:
@@ -70,7 +72,10 @@ services:
   # 訂單通知信等佇列工作；與 scheduler 相同以 www-data 執行。
   queue:
     build: .
-    command: ["su", "-s", "/bin/sh", "www-data", "-c", "exec php artisan queue:work --tries=3 --backoff=60"]
+    command: ["setpriv", "--reuid=www-data", "--regid=www-data", "--init-groups", "php", "artisan", "queue:work", "--tries=3", "--backoff=60"]
+    init: true
+    stop_signal: SIGTERM
+    stop_grace_period: 90s
     environment: *app-environment
     depends_on:
       db:

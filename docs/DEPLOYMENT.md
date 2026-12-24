@@ -9,23 +9,58 @@
 
 ## 映像發布與核准
 
-合併到 `main` 且 `Quality` 通過後，`Laravel CI` 會依序執行：
+合併到 `main` 且 `Quality` 通過後，`Publish image` 會建置映像；若有可修補的 CRITICAL 漏洞，或用這個映像啟動整套服務失敗，就停止。通過後推送到 `ghcr.io/honguan/covershopping:sha-<commit>`，並附上 GitHub 建置來源證明。這一步不會發布到正式環境。
 
-1. `Publish image`：建置映像，若有可修補的 CRITICAL 漏洞就停止；通過後推送到 `ghcr.io/honguan/covershopping:sha-<commit>`，並附上 GitHub 建置來源證明。
-2. `Release to production`：等待 `production` environment 的審核者核准，再把 `production` 標籤指向同一個 digest，不重新建置。
+要發布時：
 
-`production` environment 必須設定 required reviewers，並只允許 `main` 部署；沒有設定時，發布不會等待核准。等待核准期間若 `main` 又有新 commit，舊的等待會取消，只需核准最新版本。
+1. 到 GitHub Actions 的 `Release` 按 `Run workflow`。`commit` 留空代表 `main` 最新版本；退版則填舊版本的完整 commit SHA。
+2. `Verify image` 確認該 commit 的映像存在，而且由 `main` 的 `Laravel CI` 建置。
+3. 在 `production` environment 核准後，才會附上發布證明，並把 `production` 標籤指向同一個 digest，不重新建置。
 
-主機只從 GHCR 拉取映像，不需要讓 GitHub 登入主機。部署前先取得 `production` 標籤的 digest，並驗證來源：
+`production` environment 必須設定 required reviewers，並只允許 `main` 部署；沒有設定時，發布不會等待核准。
 
-```bash
-gh attestation verify oci://ghcr.io/honguan/covershopping@sha256:<digest> \
-  --repo Honguan/CoverShopping \
-  --signer-workflow Honguan/CoverShopping/.github/workflows/modern-ci.yml \
-  --source-ref refs/heads/main
+### 主機更新順序
+
+主機使用 `docker-compose.yml` 與 `docker-compose.release.yml`，兩個檔案須與映像來自同一個 commit。在 `.env` 設定下列內容後，`docker compose` 只會執行已發布的映像，不會在主機建置：
+
+```dotenv
+COMPOSE_FILE=docker-compose.yml:docker-compose.release.yml
+APP_IMAGE=ghcr.io/honguan/covershopping@sha256:<digest>
 ```
 
-退版時改用先前版本的 digest。退版不會還原資料庫，migration 必須與前一版程式相容。基底映像與 Actions 都固定版本，由 Dependabot 每週提出更新 PR。
+每次更新依序執行，任一步失敗就停止：
+
+1. 取得 `production` 標籤的 digest，並驗證發布證明。`production` 標籤本身可以被改動，不能取代這項驗證：
+
+   ```bash
+   docker buildx imagetools inspect ghcr.io/honguan/covershopping:production --format '{{.Manifest.Digest}}'
+
+   gh attestation verify oci://ghcr.io/honguan/covershopping@sha256:<digest> \
+     --repo Honguan/CoverShopping \
+     --signer-workflow Honguan/CoverShopping/.github/workflows/release.yml \
+     --source-ref refs/heads/main \
+     --predicate-type https://github.com/Honguan/CoverShopping/release/v1
+   ```
+
+   `gh` 需要登入才能查詢證明。主機的 `GH_TOKEN` 請使用只能讀取公開 repository、沒有其他權限的 fine-grained token。
+2. 記下目前的 `APP_IMAGE`，換成新的 digest，再執行 `docker compose pull app scheduler queue`。
+3. 執行 `docker compose stop queue scheduler`，等待執行中的工作完成。
+4. 備份資料庫，並確認檔案結尾有 `Dump completed`：
+
+   ```bash
+   docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump --user=root --single-transaction --routines "$MYSQL_DATABASE"' > backup.sql
+   tail -n 1 backup.sql
+   ```
+
+5. 執行 `docker compose run --rm app php artisan migrate --force`，以新映像更新資料庫。
+6. 執行 `docker compose up -d --wait`，等待 `/health/ready` 成功。
+
+健康檢查失敗時，把 `APP_IMAGE` 改回先前的 digest，再執行 `docker compose up -d --wait`。
+
+- 更新期間舊版程式會使用新的資料庫結構，因此 migration 只新增；刪除或改名留到下一次發布。無法避免破壞性變更時，第 3 步須一併停止 `app`。
+- 正式環境不執行 `migrate:rollback`。還原資料庫會遺失備份後的訂單，只能由維運者人工決定。
+
+基底映像、Actions 與套件由 Dependabot 每週提出更新 PR。
 
 ## 更新與維運
 
@@ -41,7 +76,7 @@ SMTP 可直接接上常見郵件服務，不需額外套件，例如 Gmail／Goo
 
 新登入與註冊會記錄 Session 密碼雜湊；重設密碼後，舊登入會在下一次請求登出。部署前已存在、尚未記錄雜湊的 Session 會在第一次請求初始化，無法保證因部署前的密碼變更而立即失效；若維運要求撤銷這些舊 Session，須依實際 Session driver 安排登出切換。
 
-更新版本後執行 `docker compose up -d --build`，再於單一工作程序執行 migration。容器啟動時會快取設定、路由與 Blade 畫面；不會自動 migration，避免多副本同時更新資料庫。Redis 提供快取、Session 與 Queue；資料庫、Redis 與 `storage/app/public` 分別使用 `database`、`redis`、`uploads` named volume 保留資料，啟動時會建立 `public/storage` 連結。
+正式主機依「主機更新順序」更新；從原始碼執行時，使用 `docker compose up -d --build`，再於單一工作程序執行 migration。容器啟動時會快取設定、路由與 Blade 畫面；不會自動 migration，避免多副本同時更新資料庫。Redis 提供快取、Session 與 Queue；資料庫、Redis 與 `storage/app/public` 分別使用 `database`、`redis`、`uploads` named volume 保留資料，啟動時會建立 `public/storage` 連結。
 
 使用 `SCOUT_DRIVER=meilisearch` 時，搜尋欄位設定異動後執行 `php artisan scout:sync-index-settings`，模型欄位異動後再執行 `php artisan scout:import "App\\Models\\Product"`。
 
@@ -49,7 +84,7 @@ SMTP 可直接接上常見郵件服務，不需額外套件，例如 Gmail／Goo
 
 正式環境請將 MySQL、Redis、檔案儲存與 Queue worker 改為受管服務或獨立可水平擴充的工作程序。`/health/live` 只確認 Laravel 可啟動，供平台判斷是否重啟容器；`/health/ready` 會驗證 migration、核心資料表，以及目前啟用的 cache/session driver，只有回傳 200 才可導入流量。
 
-部署時先等待 `/health/live`，再由單一工作程序執行 migration，最後等待 `/health/ready` 成功。Compose 的 `app` healthcheck 使用 readiness；migration 前回傳 503 是預期行為。CI 會自動驗證 migration 前失敗、migration 後成功與 cache/session 依賴失敗情境。
+首次部署時先等待 `/health/live`，再由單一工作程序執行 migration，最後等待 `/health/ready` 成功。Compose 的 `app` healthcheck 使用 readiness；migration 前回傳 503 是預期行為。CI 會自動驗證 migration 前失敗、migration 後成功與 cache/session 依賴失敗情境。
 
 MySQL 的 healthcheck 必須使用應用程式帳密，以 TCP 連線至目標資料庫並執行 `SELECT 1`。初始化期間的暫時伺服器只開放 Unix socket，不能用 localhost 的 `mysqladmin ping` 當作就緒判斷；帳密錯誤或資料庫不存在時也必須保持 unhealthy。
 
@@ -64,7 +99,7 @@ MySQL 的 healthcheck 必須使用應用程式帳密，以 TCP 連線至目標�
 
 ### 佇列與訂單通知信
 
-訂單通知信經由佇列寄送。Compose 的 `queue` 服務以 `www-data` 執行 `php artisan queue:work --tries=3 --backoff=60`，與 `app` 共用映像與環境（`QUEUE_CONNECTION=redis`）；寄送失敗會重試 3 次，最終失敗寫入 `failed_jobs`，可用 `php artisan queue:retry all` 重送。更新程式後須重啟 `queue` 服務才會載入新程式碼。非 Compose 部署請以 Supervisor 或 systemd 常駐執行 `queue:work`。
+訂單通知信經由佇列寄送。Compose 的 `queue` 服務以 `www-data` 執行 `php artisan queue:work --tries=3 --backoff=60`，與 `app` 共用映像與環境（`QUEUE_CONNECTION=redis`）；寄送失敗會重試 3 次，最終失敗寫入 `failed_jobs`，可用 `php artisan queue:retry all` 重送。停止時會先完成執行中的工作，最多等待 90 秒。更新程式後須重啟 `queue` 服務才會載入新程式碼。非 Compose 部署請以 Supervisor 或 systemd 常駐執行 `queue:work`。
 
 ### 排程
 
