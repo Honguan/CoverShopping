@@ -13,7 +13,7 @@ class EnsureActiveUserMiddleware
     {
         $user = $request->user();
 
-        if ($user && $user->status !== 'active') {
+        if ($user && ! $user->canSignIn()) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

@@ -48,6 +48,31 @@ class PlatformFoundationTest extends TestCase
         $this->assertTrue(request()->isSecure());
     }
 
+    public function test_visitors_behind_the_tunnel_cannot_spoof_their_address_or_the_site_url(): void
+    {
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])->get('/', [
+            'HTTP_X_FORWARDED_FOR' => '192.0.2.99, 203.0.113.10',
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+            'HTTP_X_FORWARDED_HOST' => 'evil.example.test',
+            'HTTP_X_FORWARDED_PORT' => '8443',
+            'HTTP_X_FORWARDED_PREFIX' => '/evil',
+        ])->assertOk()->assertSee('href="https://localhost/cart"', false)->assertDontSee('evil');
+
+        $this->assertSame('203.0.113.10', request()->ip());
+    }
+
+    public function test_sign_in_limit_counts_each_visitor_behind_the_proxy_separately(): void
+    {
+        $attempt = fn (string $forwardedFor) => $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])
+            ->post(route('login.store'), ['account' => 'nobody', 'password' => 'wrong'], ['HTTP_X_FORWARDED_FOR' => $forwardedFor]);
+
+        foreach (range(1, 5) as $index) {
+            $attempt("192.0.2.{$index}, 203.0.113.10")->assertRedirect();
+        }
+        $attempt('192.0.2.200, 203.0.113.10')->assertTooManyRequests();
+        $attempt('203.0.113.11')->assertRedirect();
+    }
+
     public function test_untrusted_proxy_headers_cannot_spoof_audit_ip_or_https_state(): void
     {
         $response = $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.20'])->get('/', [

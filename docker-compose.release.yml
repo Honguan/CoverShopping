@@ -5,5 +5,14 @@ services:
     build: !reset null
     environment:
       LOG_CHANNEL: stderr
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.30.80.1}
   scheduler: *release
   queue: *release
+
+# 固定網段，讓主機上的反向代理一律以閘道 172.30.80.1 連入 app。
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.80.0/24
+          gateway: 172.30.80.1

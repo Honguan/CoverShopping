@@ -290,4 +290,8 @@ return [
     'notification_business_profile_reviewed' => '비즈니스 프로필 검토가 완료되었습니다.',
     'notification_new_product_question' => '새 상품 질문이 등록되었습니다.',
     'notification_product_question_answered' => '상품 질문에 답변이 등록되었습니다.',
+    'guest_mode_banner' => '포트폴리오 데모이며 상품을 배송하지 않습니다.',
+    'guest_mode_hint' => '상품을 둘러보고 장바구니를 사용해 볼 수 있습니다. 회원가입과 주문은 받지 않으며 모든 상품은 가상입니다.',
+    'guest_mode_closed' => '데모 모드에서는 이 기능을 사용할 수 없습니다.',
+    'current_password_for_email' => '현재 비밀번호(이메일 변경 시 필수)',
 ];

@@ -114,9 +114,12 @@ npm.cmd run build
 - `OrderEmailNotificationTest.php`：下單、付款、出貨、退貨核准／收到／退款依序各寄一封，取消與付款失敗各自寄送，不寄給賣家與管理員；信件主旨、金額與訂單連結正確，未登記 email 的會員不寄送。
 - `CatalogSkuAndSubcategoryTest.php`：SKU 完全符合直接找到商品（未上架不顯示）、上層分類包含子分類商品、分類最多兩層、整單退貨退款後歸還優惠券。
 - `CategoryManagementTest.php`：管理員建立／停用分類後目錄立即反映、`slug` 唯一與格式驗證、非管理員被拒；賣家只看到啟用分類並可指定商品分類。
-- `AccountSettingsTest.php`：訪客導向登入、個人資料更新且帳號／角色不可改、email 重複拒絕、變更密碼需目前密碼並保留目前 Session、其他裝置 Session 失效、全部標為已讀只影響自己的未讀通知。
+- `GuestModeTest.php`：遊客模式可瀏覽與使用購物車、直接請求無法註冊／下單／付款／評價／提問、只有管理員可登入、關閉後恢復完整流程，以及五語系隱私權頁。
+- `ExpiredOrderCancellationTest.php`：只取消逾期未付款訂單並回補一次庫存與優惠券、可停用、前往付款重新起算期限、付款與取消的先後結果。
+- `LaunchSetupTest.php`：示範商品可重複匯入且不覆寫修改、管理員密碼只能互動輸入並符合規則、結帳次數限制依會員計算。
+- `AccountSettingsTest.php`：變更 email 需目前密碼、訪客導向登入、個人資料更新且帳號／角色不可改、email 重複拒絕、變更密碼需目前密碼並保留目前 Session、其他裝置 Session 失效、全部標為已讀只影響自己的未讀通知。
 - `BackOfficeEditingTest.php`：管理員編輯／停用優惠券（優惠碼不可改）與配送方式（停用後結帳不可選）、非管理員被拒；賣家編輯自己 SKU 並記錄庫存異動，過期庫存、跨商品與他人 SKU 被拒。
 
 CI 的 Docker smoke test 會寫入 `uploads` volume、替換 app 容器，再確認同一檔案仍可由 `/storage/...` 讀取。
 MySQL 工作流會實際並發切換預設地址，驗證會員鎖與唯一索引。
-MySQL 8.4 workflow 會驗證購物車唯一性、雙重結帳、重複退貨、優惠券使用上限、交易 rollback、預設地址競態、併發評價與退款同步，以及 full-text `EXPLAIN`；這些測試是 PR 與 `main` 的必要合併條件。
+MySQL 8.4 workflow 會驗證購物車唯一性、雙重結帳、重複退貨、優惠券使用上限、交易 rollback、預設地址競態、併發評價與退款同步、付款確認與逾時取消競態，以及 full-text `EXPLAIN`；這些測試是 PR 與 `main` 的必要合併條件。

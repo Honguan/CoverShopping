@@ -14,7 +14,7 @@ class OrderPolicy
 
     public function pay(User $user, Order $order): bool
     {
-        return config('payment.gateway') !== 'manual' && $this->cancel($user, $order);
+        return config('payment.gateway') !== 'manual' && ! config('commerce.guest_mode') && $this->cancel($user, $order);
     }
 
     public function cancel(User $user, Order $order): bool

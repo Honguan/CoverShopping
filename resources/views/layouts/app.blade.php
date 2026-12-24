@@ -35,12 +35,16 @@
                     @csrf
                     <button type="submit">{{ __('ui.logout') }}</button>
                 </form>
-            @else
+            @elseif(! config('commerce.guest_mode'))
                 <a href="{{ route('login') }}">{{ __('ui.login') }}</a>
                 <a href="{{ route('register') }}">{{ __('ui.register') }}</a>
             @endauth
         </nav>
     </header>
+
+    @if(config('commerce.guest_mode'))
+        <p class="showcase" role="note"><strong>{{ __('ui.guest_mode_banner') }}</strong> {{ __('ui.guest_mode_hint') }}</p>
+    @endif
 
     <main class="container">
         @if(session('status'))
@@ -51,5 +55,9 @@
         @endif
         @yield('content')
     </main>
+
+    <footer class="container">
+        <a href="{{ route('privacy') }}">{{ __('privacy.title') }}</a>
+    </footer>
 </body>
 </html>

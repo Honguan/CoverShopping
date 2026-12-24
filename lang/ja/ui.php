@@ -290,4 +290,8 @@ return [
     'notification_business_profile_reviewed' => '法人プロフィールが審査されました。',
     'notification_new_product_question' => '新しい商品質問があります。',
     'notification_product_question_answered' => '商品への質問に回答がありました。',
+    'guest_mode_banner' => '作品展示用サイトです。商品は発送されません。',
+    'guest_mode_hint' => '商品の閲覧とカートをお試しいただけます。会員登録と注文は受け付けておらず、商品はすべて架空です。',
+    'guest_mode_closed' => 'デモモードではこの機能を利用できません。',
+    'current_password_for_email' => '現在のパスワード（メールアドレス変更時は必須）',
 ];

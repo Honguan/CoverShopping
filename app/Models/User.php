@@ -73,6 +73,12 @@ class User extends Authenticatable
         return in_array($this->role, $roles, true);
     }
 
+    /** Guest mode reserves sign-in for administrators. */
+    public function canSignIn(): bool
+    {
+        return $this->status === 'active' && (! config('commerce.guest_mode') || $this->isRole('admin'));
+    }
+
     public function canUseBusinessPricing(): bool
     {
         return $this->account_type === 'b2b'

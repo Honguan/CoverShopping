@@ -46,6 +46,7 @@
 6. 付款只能由 unpaid 轉為 paid 或 failed；paid 會進入 processing，failed 會取消訂單並恰好回補一次庫存。未出貨的 paid 訂單可作廢退款並回補一次；已收貨退貨的兩個退款入口都同步付款、訂單退貨與退貨申請狀態，不再回補庫存；既有付款已退款但退貨仍為 received 的資料可由同一路徑補齊。
 7. 會員只可取消自己的未付款待處理訂單；取消時以 transaction 鎖定訂單與庫存並寫入回補紀錄。
 8. 線上付款：`PAYMENT_GATEWAY=stripe` 或 `ecpay` 時，訂單頁對擁有者的未付款待處理訂單顯示「立即付款」。付款狀態只由金流的伺服器通知（Stripe webhook、綠界 ReturnURL）確認，會員瀏覽器返回不會改變狀態。`OrderPaymentService::confirmGatewayPayment` 鎖定訂單後核對金額與狀態：相符才改為 paid／processing 並記錄 `payment_gateway`、`payment_reference`、寫 audit log 與寄付款通知；重複通知不重複處理；金額不符或訂單已取消時不套用，改記 `payment.gateway.unmatched` 供管理員人工退款。綠界每次付款產生新的 `MerchantTradeNo`，訂單以 `CustomField1` 對應，因此可重試付款。退款仍由管理員在金流後台執行後，於本系統後台更新狀態。
+9. 未付款訂單逾時：`shopping:cancel-expired-orders` 每 5 分鐘找出超過 `UNPAID_ORDER_EXPIRY_MINUTES` 未更新的未付款待處理訂單，沿用會員取消的流程回補庫存與優惠券、寄取消通知，audit 記為 `order.expired`。每次前往金流付款會重新起算期限。取消與付款確認都先鎖定訂單再檢查狀態：付款先完成則不取消；取消先完成則付款記為 `payment.gateway.unmatched`，由管理員退款。匯入的 `LEGACY-` 訂單未曾扣庫存，因此不處理。
 
 ## 價格與促銷
 
@@ -63,7 +64,7 @@
 
 ## 帳號設定
 
-1. `/account` 可更新姓名、email 與生日；`account`、`role`、`status` 不在驗證欄位內，無法經由此表單修改。
+1. `/account` 可更新姓名、email 與生日，變更 email 須驗證目前密碼；`account`、`role`、`status` 不在驗證欄位內，無法經由此表單修改。
 2. 變更密碼需驗證目前密碼並沿用註冊的密碼規則；成功後輪替 remember token、重生 Session 並寫入新的密碼雜湊，`AuthenticateSession` 會讓其他裝置的舊 Session 失效。密碼不寫入 audit log 內容。
 
 ## 再次購買
@@ -91,6 +92,10 @@
 7. 退貨更新與付款退款皆採訂單→退貨申請鎖序，退款由付款服務統一同步並各記錄一次 audit。
 8. 七組後台清單各自分頁，保留其他組頁碼並以 ID 決定同時間資料的穩定順序；配送方式仍以 sort_order 優先。
 9. 所有完整分頁共用原生 HTML/CSS 導覽，沿用 Laravel 產生的頁碼與 URL；上一頁、下一頁及無障礙標籤支援五語系。
+
+## 遊客模式
+
+`commerce.guest_mode` 由 `closed-in-guest-mode` middleware 關閉註冊、密碼復原、下單、評價與提問，`OrderPolicy::pay` 關閉線上付款，`User::canSignIn` 限制只有管理員可登入。頁面同步隱藏對應的表單與連結。
 
 ## 權限原則
 

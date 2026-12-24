@@ -271,6 +271,28 @@ class MySqlCartConcurrencyTest extends TestCase
         ]);
     }
 
+    public function test_mysql_payment_and_expiry_at_the_same_time_leave_one_consistent_outcome(): void
+    {
+        $this->requireMySql();
+        [$product, $user] = $this->createProductAndUser();
+
+        foreach (range(1, 4) as $round) {
+            $product->update(['inventory' => 7]);
+            $order = Order::create(['number' => 'RACE-'.$round, 'user_id' => $user->id, 'subtotal' => 300, 'total' => 300]);
+            $order->items()->create(['product_id' => $product->id, 'seller_id' => $product->seller_id, 'product_name' => 'Race', 'unit_price' => 100, 'quantity' => 3, 'subtotal' => 300]);
+            Order::whereKey($order->id)->toBase()->update(['updated_at' => now()->subDay()]);
+
+            [$paid, $cancelled] = array_map(fn (string $output) => json_decode($output), $this->runConcurrently([
+                [PHP_BINARY, base_path('tests/Support/order_expiry_worker.php'), (string) $order->id, 'pay'],
+                [PHP_BINARY, base_path('tests/Support/order_expiry_worker.php'), (string) $order->id, 'expire'],
+            ]));
+
+            $order->refresh();
+            $this->assertNotSame($paid, $cancelled);
+            $this->assertSame($paid ? ['paid', 'processing', 7] : ['unpaid', 'cancelled', 10], [$order->payment_status, $order->fulfillment_status, $product->refresh()->inventory]);
+        }
+    }
+
     public function test_mysql_concurrent_refund_endpoints_synchronize_statuses_without_restocking(): void
     {
         $this->requireMySql();

@@ -24,6 +24,13 @@ php artisan migrate
 npm run build
 ```
 
+建立管理員與虛構的示範商品：
+
+```bash
+php artisan shopping:create-admin <帳號>
+php artisan db:seed --class=DemoCatalogSeeder
+```
+
 Apache / Nginx 的網站根目錄請指向：
 
 ```text
@@ -40,8 +47,21 @@ Apache / Nginx 的網站根目錄請指向：
 - 地址簿、收藏、商品評價、商品問答、通知、退貨申請。
 - 商家後台：商品、SKU、低庫存、訂單出貨、問答回覆。
 - 管理員後台：會員狀態、企業審核、商品審核、付款狀態、退貨狀態、優惠券、配送方式與分類。
+- 未付款訂單逾時自動取消並釋放庫存。
 - 線上付款：Stripe Checkout 或綠界 ECPay（信用卡、ATM、超商），亦可維持管理員手動確認；訂單狀態變更以 Email 通知會員。
 - Audit log 記錄重要後台與交易操作。
+
+## 作品展示模式
+
+`GUEST_MODE=true` 時，訪客可以瀏覽商品與使用購物車；註冊、下單、付款、評價與提問由伺服器端關閉，只有管理員能登入，每一頁都標示「作品展示，不出貨」。Compose 部署預設開啟，本機開發預設關閉；設為 `false` 即恢復完整商店。
+
+| 變數 | 說明 |
+| --- | --- |
+| `GUEST_MODE` | 作品展示模式。 |
+| `UNPAID_ORDER_EXPIRY_MINUTES` | 未付款訂單自動取消並釋放庫存前的分鐘數，預設 14400（10 天），`0` 代表停用。 |
+| `TRUSTED_PROXIES` | 反向代理的 IP／CIDR，用於取得訪客 IP 與 HTTPS 狀態。 |
+
+部署步驟請見 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 
 ## API 現況
 

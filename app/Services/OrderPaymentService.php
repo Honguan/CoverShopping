@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\OrderStatusMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use RuntimeException;
 
 class OrderPaymentService
@@ -93,6 +94,18 @@ class OrderPaymentService
             }
 
             return $order->refresh();
+        }, 3);
+    }
+
+    /** Authorizes an online payment and restarts the order's payment period before the member leaves for the gateway. */
+    public function beginGatewayPayment(User $user, Order $order): Order
+    {
+        return DB::transaction(function () use ($user, $order) {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            Gate::forUser($user)->authorize('pay', $order);
+            $order->touch();
+
+            return $order;
         }, 3);
     }
 

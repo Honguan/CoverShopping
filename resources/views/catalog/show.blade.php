@@ -80,13 +80,13 @@
 
     <section class="panel">
         <h2>{{ __('ui.product_questions') }}</h2>
-        @auth
+        @if(auth()->check() && ! config('commerce.guest_mode'))
             <form action="{{ route('questions.store', $product) }}" method="post">
                 @csrf
                 <label>{{ __('ui.ask_question') }}<textarea name="question" required></textarea></label>
                 <button type="submit">{{ __('ui.submit_question') }}</button>
             </form>
-        @endauth
+        @endif
         @forelse($questions as $question)
             <article>
                 <strong>{{ $question->user->name }}</strong>
