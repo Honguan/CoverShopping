@@ -107,6 +107,21 @@ class PaymentGatewayTest extends TestCase
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'payment_status' => 'unpaid']);
     }
 
+    public function test_ecpay_notification_is_rejected_when_credentials_are_not_configured(): void
+    {
+        config(['payment.ecpay' => ['merchant_id' => '', 'hash_key' => '', 'hash_iv' => '', 'mode' => 'stage']]);
+        $order = $this->order($this->user('buyer'));
+        $forged = ['RtnCode' => '1', 'CustomField1' => (string) $order->id, 'TradeAmt' => '330', 'TradeNo' => 'FORGED'];
+        $forged['CheckMacValue'] = app(EcpayGateway::class)->checkMacValue($forged);
+
+        $this->post(route('payments.ecpay.notify'), $forged)->assertStatus(400);
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'payment_status' => 'unpaid', 'fulfillment_status' => 'pending']);
+
+        $this->useEcpay();
+        $this->post(route('payments.ecpay.notify'), ['Nested' => ['x']] + $this->signedEcpay(['CustomField1' => (string) $order->id, 'TradeAmt' => '330']))->assertStatus(400);
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'payment_status' => 'unpaid']);
+    }
+
     public function test_stripe_checkout_creates_a_session_and_redirects(): void
     {
         $this->useStripe();

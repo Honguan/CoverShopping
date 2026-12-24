@@ -42,7 +42,8 @@ class EcpayGateway
     {
         $mac = (string) ($data['CheckMacValue'] ?? '');
 
-        if ($mac === '' || ! hash_equals($this->checkMacValue($data), strtoupper($mac))
+        if ($mac === '' || ! $this->configured() || array_filter($data, 'is_array') !== []
+            || ! hash_equals($this->checkMacValue($data), strtoupper($mac))
             || (string) ($data['MerchantID'] ?? '') !== (string) config('payment.ecpay.merchant_id')) {
             throw new InvalidPaymentNotification('Invalid ECPay notification.');
         }
@@ -59,6 +60,15 @@ class EcpayGateway
             'reference' => (string) ($data['TradeNo'] ?? $data['MerchantTradeNo'] ?? ''),
             'amount' => ctype_digit((string) ($data['TradeAmt'] ?? '')) ? (int) $data['TradeAmt'] : null,
         ];
+    }
+
+    /** A CheckMacValue computed with blank credentials can be produced by anyone, so it proves nothing. */
+    private function configured(): bool
+    {
+        return ! in_array('', array_map(
+            fn (string $key): string => (string) config("payment.ecpay.{$key}"),
+            ['merchant_id', 'hash_key', 'hash_iv'],
+        ), true);
     }
 
     /** @param array<string, mixed> $fields */
