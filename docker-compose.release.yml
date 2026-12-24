@@ -1,0 +1,9 @@
+# 正式主機使用：與 docker-compose.yml 疊加，只執行 APP_IMAGE 指定的已發布映像，不在主機建置。
+services:
+  app: &release
+    image: ${APP_IMAGE:?Set APP_IMAGE to a released image digest in .env}
+    build: !reset null
+    environment:
+      LOG_CHANNEL: stderr
+  scheduler: *release
+  queue: *release
