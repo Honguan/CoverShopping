@@ -105,7 +105,7 @@ APP_IMAGE=ghcr.io/honguan/covershopping@sha256:<digest>
 4. 備份資料庫，並確認檔案結尾有 `Dump completed`：
 
    ```bash
-   docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump --user=root --single-transaction --routines "$MYSQL_DATABASE"' > backup.sql
+   docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump --user=root --single-transaction --routines --set-gtid-purged=OFF "$MYSQL_DATABASE"' > backup.sql
    tail -n 1 backup.sql
    ```
 
@@ -115,6 +115,7 @@ APP_IMAGE=ghcr.io/honguan/covershopping@sha256:<digest>
 健康檢查失敗時，把 `APP_IMAGE` 改回先前的 digest，再執行 `docker compose up -d --wait`。
 
 - 更新期間舊版程式會使用新的資料庫結構，因此 migration 只新增；刪除或改名留到下一次發布。無法避免破壞性變更時，第 3 步須一併停止 `app`。
+- MySQL 升級後，資料目錄不能再由舊版開啟。變更 `db` 映像版本前先完成備份，並依官方支援的 LTS 順序升級（8.4 → 9.7）。
 - 正式環境不執行 `migrate:rollback`。還原資料庫會遺失備份後的訂單，只能由維運者人工決定。
 
 基底映像、Actions 與套件由 Dependabot 每週提出更新 PR。

@@ -148,7 +148,7 @@ class MySqlCartConcurrencyTest extends TestCase
         $this->assertSame([$second->id, $product->id], collect($results->items())->pluck('id')->all());
         $searchQuery = collect($queries)->first(fn (QueryExecuted $query) => str_contains(strtolower($query->sql), 'match (') && str_contains(strtolower($query->sql), 'select *'));
         $this->assertInstanceOf(QueryExecuted::class, $searchQuery);
-        $plan = DB::select('EXPLAIN '.$searchQuery->toRawSql());
+        $plan = DB::select('EXPLAIN FORMAT=TRADITIONAL '.$searchQuery->toRawSql());
         $this->assertTrue(collect($plan)->contains(fn (object $row) => strtolower((string) ($row->type ?? '')) === 'fulltext'));
         $this->assertStringNotContainsString(' like ', strtolower($searchQuery->sql));
     }

@@ -22,4 +22,4 @@ PHP 遵循 PSR-4 與 Laravel 慣例，使用 4 空格縮排；Blade、JavaScript
 
 ## 測試準則
 
-測試使用 PHPUnit 12 與 Laravel 測試工具，預設採 SQLite 記憶體資料庫。測試類別以 `Test.php` 結尾，方法名稱應描述可觀察行為。新功能及修正需補充最小必要的 Feature 或 Service 測試，特別覆蓋結帳交易、庫存、B2B 價格及角色權限。完整驗收執行 `composer analyse`、`composer test`、`npm run build` 與 `git diff --check`。
+測試使用 PHPUnit 13 與 Laravel 測試工具，預設採 SQLite 記憶體資料庫。測試類別以 `Test.php` 結尾，方法名稱應描述可觀察行為。新功能及修正需補充最小必要的 Feature 或 Service 測試，特別覆蓋結帳交易、庫存、B2B 價格及角色權限。完整驗收執行 `composer analyse`、`composer test`、`npm run build` 與 `git diff --check`。
