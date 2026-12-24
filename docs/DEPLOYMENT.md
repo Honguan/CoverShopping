@@ -7,6 +7,26 @@
 3. 執行 `docker compose up -d --build`，服務預設只綁定 `127.0.0.1:8080`；應只允許設定於 `TRUSTED_PROXIES` 的反向代理連線，由其提供 TLS 並轉送標準 `X-Forwarded-*` 標頭，不可將 app port 直接暴露於公網。
 4. 僅在單一部署工作程序執行 `docker compose exec app php artisan migrate --force`。
 
+## 映像發布與核准
+
+合併到 `main` 且 `Quality` 通過後，`Laravel CI` 會依序執行：
+
+1. `Publish image`：建置映像，若有可修補的 CRITICAL 漏洞就停止；通過後推送到 `ghcr.io/honguan/covershopping:sha-<commit>`，並附上 GitHub 建置來源證明。
+2. `Release to production`：等待 `production` environment 的審核者核准，再把 `production` 標籤指向同一個 digest，不重新建置。
+
+`production` environment 必須設定 required reviewers，並只允許 `main` 部署；沒有設定時，發布不會等待核准。等待核准期間若 `main` 又有新 commit，舊的等待會取消，只需核准最新版本。
+
+主機只從 GHCR 拉取映像，不需要讓 GitHub 登入主機。部署前先取得 `production` 標籤的 digest，並驗證來源：
+
+```bash
+gh attestation verify oci://ghcr.io/honguan/covershopping@sha256:<digest> \
+  --repo Honguan/CoverShopping \
+  --signer-workflow Honguan/CoverShopping/.github/workflows/modern-ci.yml \
+  --source-ref refs/heads/main
+```
+
+退版時改用先前版本的 digest。退版不會還原資料庫，migration 必須與前一版程式相容。基底映像與 Actions 都固定版本，由 Dependabot 每週提出更新 PR。
+
 ## 更新與維運
 
 ### 密碼復原郵件
